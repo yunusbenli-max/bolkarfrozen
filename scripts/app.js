@@ -1,11 +1,11 @@
 /* ==========================================================================
    BOLKAR FROZEN (www.bolkarfrozen.com) — Interactive Application Controller
-   Implements Modern Web Guidance:
-   - Instant 4-language switcher (TR / EN / RU / AR) with automatic RTL flip
-   - Native <dialog> modals with closedby="any" progressive enhancement fallback
-   - Accessible filter tablist (arrow-key navigation + aria-selected)
-   - Accessible B2B form validation (blur validate, input clear, focus first invalid)
-   - Scroll-driven animations fallback via IntersectionObserver + scroll listener
+   Upgraded with:
+   - Browser locale auto-detection (navigator.languages) + URL state sync (?lang=&cut=)
+   - Consistent authored 1.75px stroke SVG icons (no raw Unicode arrows/symbols)
+   - Accessible filter tablist with keyboard navigation + RTL arrow flipping
+   - Native <dialog> modals with light-dismiss fallback
+   - Accessible form validation + loading feedback state + unsaved-changes guard
    ========================================================================== */
 
 (() => {
@@ -13,9 +13,29 @@
 
   const STORAGE_KEY = 'bolkar_lang';
   const SUPPORTED_LANGS = ['tr', 'en', 'ru', 'ar'];
+  const SUPPORTED_CUTS = ['all', 'fries', 'specialty', 'kitchen'];
+
+  const ICONS = {
+    channels: [
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18"/><path d="M5 11v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M12 4a6 6 0 0 1 6 7H6a6 6 0 0 1 6-7z"/></svg>',
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>',
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>'
+    ],
+    chevron: '<svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+    ext: '<svg class="icon-inline icon-flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>',
+    zoom: '<svg class="icon-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>'
+  };
+
+  const PLACEHOLDERS = {
+    tr: { name: 'Ahmet Yılmaz…', company: 'Anadolu Gıda A.Ş.…', email: 'ornek@firma.com…', phone: '+90 532 000 00 00…', message: 'Örn. 1 konteyner 9×9 mm, 2.5 kg ambalaj, teslimat limanı…', sending: 'Gönderiliyor…' },
+    en: { name: 'Alex Morgan…', company: 'EuroFood Distribution…', email: 'procurement@company.com…', phone: '+44 20 7946 0000…', message: 'e.g. 1× 40’ HC reefer, 9×9 mm fries, 2.5 kg packs…', sending: 'Sending…' },
+    ru: { name: 'Иван Петров…', company: 'ООО ФудЛогистик…', email: 'zakupki@company.ru…', phone: '+7 495 000 00 00…', message: 'Напр. 1 фура 9×9 мм, фасовка 2,5 кг, город доставки…', sending: 'Отправка…' },
+    ar: { name: 'أحمد المنصور…', company: 'شركة الخليج للأغذية…', email: 'orders@company.com…', phone: '+964 770 000 0000…', message: 'مثال: حاوية مبردة 40 قدم، أصابع 9×9 مم، عبوات 2.5 كجم…', sending: 'جارٍ الإرسال…' }
+  };
 
   let currentLang = detectInitialLang();
-  let activeCategory = 'all';
+  let activeCategory = detectInitialCut();
+  let hasUnsavedFormInput = false;
 
   function detectInitialLang() {
     const params = new URLSearchParams(window.location.search);
@@ -25,9 +45,33 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
     } catch (_) {
-      /* ignore storage access errors in sandboxed iframes */
+      /* ignore sandbox storage restrictions */
+    }
+    const navLangs = Array.isArray(navigator.languages) ? navigator.languages : [navigator.language || 'tr'];
+    for (const raw of navLangs) {
+      const code = String(raw || '').toLowerCase().slice(0, 2);
+      if (SUPPORTED_LANGS.includes(code)) return code;
     }
     return 'tr';
+  }
+
+  function detectInitialCut() {
+    const params = new URLSearchParams(window.location.search);
+    const cut = params.get('cut');
+    return cut && SUPPORTED_CUTS.includes(cut) ? cut : 'all';
+  }
+
+  function syncUrlState() {
+    try {
+      const url = new URL(window.location.href);
+      if (currentLang === 'tr') url.searchParams.delete('lang');
+      else url.searchParams.set('lang', currentLang);
+      if (activeCategory === 'all') url.searchParams.delete('cut');
+      else url.searchParams.set('cut', activeCategory);
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (_) {
+      /* ignore in file:// or sandboxed preview contexts */
+    }
   }
 
   function getNested(obj, path) {
@@ -37,7 +81,7 @@
   /* ------------------------------------------------------------------------
      1. Language Rendering & RTL Synchronization
      ------------------------------------------------------------------------ */
-  function setLanguage(lang) {
+  function setLanguage(lang, updateUrl = true) {
     if (!SUPPORTED_LANGS.includes(lang)) return;
     currentLang = lang;
     const dict = window.BOLKAR_I18N[lang];
@@ -54,26 +98,29 @@
     } catch (_) {
       /* ignore */
     }
+    if (updateUrl) syncUrlState();
 
-    // Update all language buttons (header + mobile drawer)
     document.querySelectorAll('.lang-btn').forEach((btn) => {
-      const isSelected = btn.dataset.lang === lang;
-      btn.setAttribute('aria-pressed', String(isSelected));
+      btn.setAttribute('aria-pressed', String(btn.dataset.lang === lang));
     });
 
-    // Update simple text bindings
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const val = getNested(dict, el.dataset.i18n);
       if (typeof val === 'string') el.textContent = val;
     });
 
-    // Update aria-label bindings
     document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
       const val = getNested(dict, el.dataset.i18nAria);
       if (typeof val === 'string') el.setAttribute('aria-label', val);
     });
 
-    // Render dynamic lists
+    const ph = PLACEHOLDERS[lang] || PLACEHOLDERS.tr;
+    ['name', 'company', 'email', 'phone', 'message'].forEach((field) => {
+      document.querySelectorAll(`[name="${field}"]`).forEach((input) => {
+        input.setAttribute('placeholder', ph[field]);
+      });
+    });
+
     renderHeroMetrics(dict);
     renderSolutions(dict);
     renderProducts(dict);
@@ -82,6 +129,7 @@
     renderExportRegions(dict);
     renderFaqs(dict);
     renderFormOptions(dict);
+    syncActiveTabVisual();
   }
 
   function renderHeroMetrics(dict) {
@@ -91,7 +139,7 @@
       .map(
         (m) => `
         <div class="metric-item">
-          <div class="metric-value ltr-isolate" dir="ltr">${escapeHtml(m.val)}</div>
+          <div class="metric-value ltr-isolate tabular" dir="ltr" translate="no">${escapeHtml(m.val)}</div>
           <div class="metric-label">${escapeHtml(m.label)}</div>
         </div>`
       )
@@ -103,9 +151,9 @@
     if (!container) return;
     container.innerHTML = dict.solutions.items
       .map(
-        (item) => `
-        <article class="channel-card reveal">
-          <span class="channel-num">${escapeHtml(item.num)}</span>
+        (item, idx) => `
+        <article class="channel-col">
+          <span class="channel-icon">${ICONS.channels[idx] || ICONS.channels[0]}</span>
           <h3>${escapeHtml(item.title)}</h3>
           <p>${escapeHtml(item.desc)}</p>
           <ul class="channel-list">
@@ -125,16 +173,16 @@
       const skinVal = dict.products.skinValues[prod.skinOptionsKey];
       const isHidden = activeCategory !== 'all' && prod.category !== activeCategory;
       return `
-        <article class="product-card reveal" data-category="${prod.category}" ${isHidden ? 'hidden' : ''}>
+        <article class="product-card" data-category="${prod.category}" ${isHidden ? 'hidden' : ''}>
           <div class="product-stage">
-            <span class="product-cut-badge ltr-isolate" dir="ltr">${escapeHtml(prod.cutBadge)}</span>
+            <span class="product-cut-badge ltr-isolate tabular" dir="ltr" translate="no">${escapeHtml(prod.cutBadge)}</span>
             <img src="${prod.image}" alt="${escapeHtml(copy.name)}" width="400" height="340" loading="lazy">
           </div>
           <div class="product-body">
             <h3>${escapeHtml(copy.name)}</h3>
             <p class="product-desc">${escapeHtml(copy.short)}</p>
             <div class="product-specs-row">
-              <span>${escapeHtml(dict.products.fryLabel)}: <strong>${escapeHtml(prod.fryTime)} ${escapeHtml(dict.products.minUnit)}</strong></span>
+              <span>${escapeHtml(dict.products.fryLabel)}: <strong>${escapeHtml(prod.fryTime)}&nbsp;${escapeHtml(dict.products.minUnit)}</strong></span>
               <span>${escapeHtml(dict.products.skinLabel)}: <strong>${escapeHtml(skinVal)}</strong></span>
             </div>
             <div class="product-actions">
@@ -156,8 +204,8 @@
     list.innerHTML = dict.production.steps
       .map(
         (step) => `
-        <li class="process-step reveal">
-          <span class="step-index">${escapeHtml(step.num)}</span>
+        <li class="process-step">
+          <span class="step-index tabular">${escapeHtml(step.num)}</span>
           <h3>${escapeHtml(step.title)}</h3>
           <p>${escapeHtml(step.desc)}</p>
         </li>`
@@ -171,17 +219,23 @@
     grid.innerHTML = window.BOLKAR_CERTS.map((cert) => {
       const copy = dict.certs.items[cert.id];
       return `
-        <article class="cert-card reveal">
+        <article class="cert-card">
           <button type="button" class="cert-thumb-btn" data-open-cert="${cert.id}" aria-label="${escapeHtml(copy.title)} — ${escapeHtml(dict.certs.zoomHint)}">
             <img src="${cert.image}" alt="${escapeHtml(copy.title)}" width="300" height="400" loading="lazy">
           </button>
           <div class="cert-info">
-            <span class="cert-badge ltr-isolate" dir="ltr">${escapeHtml(cert.code)} • ${escapeHtml(cert.validUntil)}</span>
+            <span class="cert-badge ltr-isolate tabular" dir="ltr" translate="no">${escapeHtml(cert.code)} • ${escapeHtml(cert.validUntil)}</span>
             <h3>${escapeHtml(copy.title)}</h3>
             <p>${escapeHtml(copy.desc)}</p>
             <div class="cert-footer">
-              <button type="button" class="footer-link-btn cert-link" data-open-cert="${cert.id}">${escapeHtml(dict.certs.zoomHint)} ↗</button>
-              <a class="cert-link" href="${cert.pdf}" target="_blank" rel="noopener noreferrer">${escapeHtml(dict.certs.pdfLink)}</a>
+              <button type="button" class="footer-link-btn cert-link" data-open-cert="${cert.id}">
+                ${ICONS.zoom}
+                <span>${escapeHtml(dict.certs.zoomHint)}</span>
+              </button>
+              <a class="cert-link" href="${cert.pdf}" target="_blank" rel="noopener noreferrer">
+                <span>${escapeHtml(dict.certs.pdfLink)}</span>
+                ${ICONS.ext}
+              </a>
             </div>
           </div>
         </article>`;
@@ -203,7 +257,7 @@
       .map(
         (faq, idx) => `
         <details class="faq-item" ${idx === 0 ? 'open' : ''}>
-          <summary>${escapeHtml(faq.q)}</summary>
+          <summary><span>${escapeHtml(faq.q)}</span>${ICONS.chevron}</summary>
           <div class="faq-answer">${escapeHtml(faq.a)}</div>
         </details>`
       )
@@ -227,8 +281,18 @@
   }
 
   /* ------------------------------------------------------------------------
-     2. Accessible Product Filter Tablist
+     2. Accessible Product Filter Tablist (URL Synced + RTL Keyboard Nav)
      ------------------------------------------------------------------------ */
+  function syncActiveTabVisual() {
+    const tablist = document.getElementById('product-tablist');
+    if (!tablist) return;
+    tablist.querySelectorAll('[role="tab"]').forEach((t) => {
+      const selected = t.dataset.filter === activeCategory;
+      t.setAttribute('aria-selected', String(selected));
+      t.tabIndex = selected ? 0 : -1;
+    });
+  }
+
   function initProductTabs() {
     const tablist = document.getElementById('product-tablist');
     if (!tablist) return;
@@ -236,15 +300,11 @@
 
     function selectTab(targetTab) {
       activeCategory = targetTab.dataset.filter;
-      tabs.forEach((t) => {
-        const selected = t === targetTab;
-        t.setAttribute('aria-selected', String(selected));
-        t.tabIndex = selected ? 0 : -1;
-      });
+      syncActiveTabVisual();
+      syncUrlState();
 
       document.querySelectorAll('#products-grid .product-card').forEach((card) => {
-        const match = activeCategory === 'all' || card.dataset.category === activeCategory;
-        card.hidden = !match;
+        card.hidden = activeCategory !== 'all' && card.dataset.category !== activeCategory;
       });
 
       targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -319,15 +379,15 @@
           <div class="cooking-cards">
             <div class="cooking-card">
               <strong>${escapeHtml(modal.fryer)}</strong>
-              <span>${escapeHtml(prod.fryTime)} ${escapeHtml(min)}</span>
+              <span>${escapeHtml(prod.fryTime)}&nbsp;${escapeHtml(min)}</span>
             </div>
             <div class="cooking-card">
               <strong>${escapeHtml(modal.airfryer)}</strong>
-              <span>${escapeHtml(prod.airfryerTime)} ${escapeHtml(min)}</span>
+              <span>${escapeHtml(prod.airfryerTime)}&nbsp;${escapeHtml(min)}</span>
             </div>
             <div class="cooking-card">
               <strong>${escapeHtml(modal.oven)}</strong>
-              <span>${escapeHtml(prod.ovenTime)} ${escapeHtml(min)}</span>
+              <span>${escapeHtml(prod.ovenTime)}&nbsp;${escapeHtml(min)}</span>
             </div>
           </div>
           <p style="font-size:0.84375rem; color:var(--text-secondary); margin:0 0 0.5rem;">${escapeHtml(modal.storageNote)}</p>
@@ -355,7 +415,8 @@
       <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; margin-top:1.25rem;">
         <p style="margin:0; font-size:0.9375rem; color:var(--text-secondary);">${escapeHtml(copy.desc)}</p>
         <a class="btn btn--primary btn--sm" href="${cert.pdf}" target="_blank" rel="noopener noreferrer">
-          ${escapeHtml(dict.certs.pdfLink)} ↗
+          <span>${escapeHtml(dict.certs.pdfLink)}</span>
+          ${ICONS.ext}
         </a>
       </div>`;
 
@@ -396,6 +457,11 @@
     const status = dialog.querySelector('.form-status');
     if (status) status.hidden = true;
     dialog.showModal();
+    // Focus primary field on fine-pointer desktop only (avoids sudden mobile keyboard jump)
+    if (window.matchMedia('(pointer: fine)').matches) {
+      const firstInput = dialog.querySelector('input[name="name"]');
+      if (firstInput) firstInput.focus();
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -415,6 +481,7 @@
     openBtn.addEventListener('click', () => {
       drawer.showModal();
       openBtn.setAttribute('aria-expanded', 'true');
+      closeBtn.focus();
     });
 
     closeBtn.addEventListener('click', closeDrawer);
@@ -434,7 +501,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     5. Accessible Form Validation (Blur Validate, Input Clear, Focus First Error)
+     5. Accessible Form Validation + Submit State + Unsaved-Changes Guard
      ------------------------------------------------------------------------ */
   function initAccessibleForm(form) {
     if (!form) return;
@@ -471,6 +538,7 @@
       let touched = false;
       input.addEventListener('input', () => {
         touched = true;
+        hasUnsavedFormInput = true;
         if (input.getAttribute('aria-invalid') === 'true') {
           validateField(input);
         }
@@ -482,6 +550,13 @@
       });
     });
 
+    const msgBox = form.querySelector('textarea[name="message"]');
+    if (msgBox) {
+      msgBox.addEventListener('input', () => {
+        if (msgBox.value.trim()) hasUnsavedFormInput = true;
+      });
+    }
+
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       let firstInvalid = null;
@@ -492,26 +567,42 @@
       });
 
       const status = form.querySelector('.form-status');
+      const submitBtn = form.querySelector('button[type="submit"]');
       if (firstInvalid) {
         firstInvalid.focus();
         if (status) status.hidden = true;
         return;
       }
 
-      if (status) {
-        status.textContent = window.BOLKAR_I18N[currentLang].contact.successMsg;
-        status.className = 'form-status form-status--success';
-        status.hidden = false;
+      const defaultLabel = window.BOLKAR_I18N[currentLang].contact.fields.submit;
+      const sendingLabel = (PLACEHOLDERS[currentLang] || PLACEHOLDERS.tr).sending;
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = sendingLabel;
       }
-      form.reset();
-      renderFormOptions(window.BOLKAR_I18N[currentLang]);
+
+      window.setTimeout(() => {
+        hasUnsavedFormInput = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = defaultLabel;
+        }
+        if (status) {
+          status.textContent = window.BOLKAR_I18N[currentLang].contact.successMsg;
+          status.className = 'form-status form-status--success';
+          status.hidden = false;
+        }
+        form.reset();
+        renderFormOptions(window.BOLKAR_I18N[currentLang]);
+      }, 320);
     });
   }
 
   /* ------------------------------------------------------------------------
-     6. Scroll-Driven Animations Fallbacks
+     6. Header Shrink Fallback & WhatsApp FAB Scroll Reveal
      ------------------------------------------------------------------------ */
-  function initScrollFallbacks() {
+  function initScrollHandlers() {
     const header = document.getElementById('site-header');
     if (header && !CSS.supports('(animation-timeline: scroll()) and (animation-range: 0% 100%)')) {
       const onScroll = () => header.classList.toggle('is-scrolled', window.scrollY > 36);
@@ -524,29 +615,6 @@
       const toggleFab = () => fab.classList.toggle('is-visible', window.scrollY > 280);
       window.addEventListener('scroll', toggleFab, { passive: true });
       toggleFab();
-    }
-
-    if (
-      !CSS.supports('(animation-timeline: view()) and (animation-range: entry)') &&
-      window.matchMedia('(prefers-reduced-motion: no-preference)').matches &&
-      'IntersectionObserver' in window
-    ) {
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('reveal-fallback-visible');
-              observer.unobserve(entry.target);
-            }
-          });
-        },
-        { threshold: 0.12 }
-      );
-
-      document.querySelectorAll('.reveal').forEach((el) => {
-        el.classList.add('reveal-fallback-hidden');
-        observer.observe(el);
-      });
     }
   }
 
@@ -563,18 +631,25 @@
      7. Global Event Delegation & Bootstrap
      ------------------------------------------------------------------------ */
   document.addEventListener('DOMContentLoaded', () => {
-    setLanguage(currentLang);
+    setLanguage(currentLang, false);
     initProductTabs();
     initMobileDrawer();
     initDialogLightDismissFallback();
     initAccessibleForm(document.getElementById('contact-quote-form'));
     initAccessibleForm(document.getElementById('modal-quote-form'));
-    initScrollFallbacks();
+    initScrollHandlers();
+
+    window.addEventListener('beforeunload', (e) => {
+      if (hasUnsavedFormInput) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
 
     document.addEventListener('click', (e) => {
       const langBtn = e.target.closest('.lang-btn');
       if (langBtn) {
-        setLanguage(langBtn.dataset.lang);
+        setLanguage(langBtn.dataset.lang, true);
         return;
       }
 
