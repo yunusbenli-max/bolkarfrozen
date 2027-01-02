@@ -1,12 +1,12 @@
 {
-    "name": "Bolkar Frozen — Gerede ERP + MES",
-    "short_name": "Bolkar ERP",
+    "name": "Bolkar Frozen — ERP + MES",
+    "short_name": "Bolkar Frozen",
     "start_url": "/erp",
     "scope": "/erp",
     "display": "standalone",
     "background_color": "#F4F6F8",
     "theme_color": "#0F4C81",
-    "description": "Bolkar Frozen Gerede Dondurulmuş Patates İşleme Tesisi Kurum İçi ERP + MES Sistemi",
+    "description": "Bolkar Frozen Dondurulmuş Patates İşleme Tesisi Kurum İçi ERP + MES Sistemi",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
