@@ -439,6 +439,7 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 0.75rem;
+  min-block-size: 44px;
   flex-shrink: 0;
 }
 
@@ -515,6 +516,18 @@ p {
   gap: 2px;
 }
 
+.lang-switcher--drawer {
+  inline-size: 100%;
+  justify-content: space-between;
+}
+
+.lang-switcher--drawer .lang-btn {
+  flex: 1;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  font-size: 0.875rem;
+}
+
 .lang-btn {
   border: 0;
   background: transparent;
@@ -523,8 +536,8 @@ p {
   font-weight: 700;
   padding: 0.35rem 0.5rem;
   border-radius: 4px;
-  min-inline-size: 34px;
-  min-block-size: 32px;
+  min-inline-size: 36px;
+  min-block-size: 34px;
   transition: background-color 160ms ease, color 160ms ease, transform 140ms var(--ease-out);
 }
 
@@ -753,6 +766,18 @@ p {
     rgba(16, 29, 24, 0.34) 78%,
     rgba(16, 29, 24, 0.44) 100%
   );
+}
+
+@media (max-width: 768px) {
+  .hero-media::after,
+  :root[dir="rtl"] .hero-media::after {
+    background: linear-gradient(
+      180deg,
+      rgba(16, 29, 24, 0.92) 0%,
+      rgba(16, 29, 24, 0.84) 55%,
+      rgba(16, 29, 24, 0.90) 100%
+    );
+  }
 }
 
 .hero-content {
@@ -1304,7 +1329,7 @@ p {
   display: grid;
   grid-template-columns: 1.1fr 0.9fr;
   gap: clamp(2rem, 4vw, 3.5rem);
-  align-items: start;
+  align-items: stretch;
 }
 
 .process-steps {
@@ -1314,6 +1339,7 @@ p {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 1.25rem;
+  block-size: 100%;
 }
 
 .process-step {
@@ -1350,6 +1376,7 @@ p {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  block-size: 100%;
 }
 
 .production-photo-card {
@@ -1357,11 +1384,14 @@ p {
   overflow: hidden;
   border: 1px solid var(--border-dark);
   background: var(--bg-dark-elevated);
+  flex: 1;
+  display: flex;
 }
 
 .production-photo-card img {
   inline-size: 100%;
-  aspect-ratio: 4 / 3;
+  block-size: 100%;
+  min-block-size: 260px;
   object-fit: cover;
 }
 
@@ -1530,6 +1560,8 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  min-block-size: 44px;
+  padding-block: 0.35rem;
   transition: color 160ms ease;
 }
 
@@ -1720,11 +1752,18 @@ p {
 .contact-meta-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.25rem;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+}
+
+.contact-meta-links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2071,8 +2110,15 @@ dialog::backdrop {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.05rem;
   font-size: 0.9rem;
+}
+
+.footer-links a,
+.footer-links button {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2110,8 +2156,8 @@ dialog::backdrop {
 }
 
 .social-link {
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: 44px;
+  block-size: 44px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-dark);
   display: inline-flex;
@@ -2145,7 +2191,7 @@ dialog::backdrop {
   }
 }
 
-/* Floating WhatsApp Quick Action — Hidden + Unfocusable Until Scrolled */
+/* Floating WhatsApp Quick Action — Hidden at Hero & Docked-Hidden near Contact/Footer */
 .whatsapp-fab {
   position: fixed;
   inset-block-end: calc(1.15rem + env(safe-area-inset-bottom));
@@ -2153,7 +2199,10 @@ dialog::backdrop {
   z-index: 80;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
+  min-inline-size: 48px;
+  min-block-size: 48px;
   background: #18723E;
   color: #FFFFFF;
   padding: 0.65rem 1.05rem;
@@ -2172,11 +2221,30 @@ dialog::backdrop {
     background-color 160ms ease;
 }
 
-.whatsapp-fab.is-visible {
+.whatsapp-fab.is-visible:not(.is-docked-hidden) {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
   pointer-events: auto;
+}
+
+@media (max-width: 640px) {
+  .whatsapp-fab {
+    padding: 0;
+    inline-size: 48px;
+    block-size: 48px;
+  }
+  .whatsapp-fab-label {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+  }
 }
 
 .whatsapp-fab:active {

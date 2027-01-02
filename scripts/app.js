@@ -78,6 +78,85 @@
     return path.split('.').reduce((acc, key) => (acc && acc[key] !== undefined ? acc[key] : undefined), obj);
   }
 
+  const LOCALIZED_EXTRAS = {
+    tr: {
+      heroOrigin: 'Bolu, Türkiye • 1994’ten Beri Dondurulmuş Patates Üreticisi',
+      tablistLabel: 'Ürün kategorileri',
+      imageAlts: {
+        hero: 'Bolkar Frozen altın sarısı çıtır dondurulmuş patates çeşitleri',
+        factory: 'Bolkar Frozen modern dondurulmuş patates üretim tesisi ve soğuk zincir yükleme rampaları',
+        qualityLine: 'Paslanmaz çelik hijyenik dondurulmuş patates işleme hattı ve kalite kontrol uzmanı',
+        harvest: 'Taze hasat edilmiş seçkin sanayi patatesleri'
+      },
+      badges: {
+        'groove-kesim': 'GROOVE • +20%',
+        'parmak-7x7': '7 × 7 mm',
+        'parmak-9x9': '9 × 9 mm',
+        'parmak-9x18': '9 × 18 mm',
+        'kup-patates': 'KÜP KESİM',
+        'elma-dilim': 'ELMA DİLİM'
+      }
+    },
+    en: {
+      heroOrigin: 'Bolu, Turkey • Frozen Potato Manufacturer Since 1994',
+      tablistLabel: 'Product categories',
+      imageAlts: {
+        hero: 'Bolkar Frozen golden crispy frozen french fries and potato wedges on dark slate',
+        factory: 'Bolkar Frozen modern frozen potato processing plant and refrigerated loading bays',
+        qualityLine: 'Hygienic stainless-steel frozen potato processing conveyor and quality control specialist',
+        harvest: 'Freshly harvested processing potatoes from Anatolian farms'
+      },
+      badges: {
+        'groove-kesim': 'GROOVE • +20%',
+        'parmak-7x7': '7 × 7 mm',
+        'parmak-9x9': '9 × 9 mm',
+        'parmak-9x18': '9 × 18 mm',
+        'kup-patates': 'DICED CUT',
+        'elma-dilim': '8-CUT WEDGES'
+      }
+    },
+    ru: {
+      heroOrigin: 'Болу, Турция • Производитель замороженного картофеля с 1994 года',
+      tablistLabel: 'Категории продукции',
+      imageAlts: {
+        hero: 'Золотистый хрустящий замороженный картофель фри и дольки Bolkar Frozen',
+        factory: 'Современный завод Bolkar Frozen по переработке картофеля и рефрижераторные доки',
+        qualityLine: 'Гигиеническая линия переработки картофеля из нержавеющей стали и контроль качества',
+        harvest: 'Свежесобранный отборный промышленный картофель Анатолии'
+      },
+      badges: {
+        'groove-kesim': 'GROOVE • +20%',
+        'parmak-7x7': '7 × 7 мм',
+        'parmak-9x9': '9 × 9 мм',
+        'parmak-9x18': '9 × 18 мм',
+        'kup-patates': 'КУБИК',
+        'elma-dilim': '8 ДОЛЕК'
+      }
+    },
+    ar: {
+      heroOrigin: 'بولو، تركيا • مصنع البطاطس المجمدة منذ عام 1994',
+      tablistLabel: 'فئات المنتجات',
+      imageAlts: {
+        hero: 'بطاطس بولكار فروزن الذهبية المقرمشة وشرائح الودجز',
+        factory: 'مصنع بولكار فروزن الحديث لتصنيع البطاطس المجمدة وأرصفة الشحن المبرد',
+        qualityLine: 'خط إنتاج صحي من الفولاذ المقاوم للصدأ مع مراقبة الجودة للبطاطس المجمدة',
+        harvest: 'محصول بطاطس صناعية مختار وطازج من مزارع الأناضول'
+      },
+      badges: {
+        'groove-kesim': 'جروف • +20%',
+        'parmak-7x7': '7 × 7 mm',
+        'parmak-9x9': '9 × 9 mm',
+        'parmak-9x18': '9 × 18 mm',
+        'kup-patates': 'مكعبات',
+        'elma-dilim': 'ودجز 8 شرائح'
+      }
+    }
+  };
+
+  function getProductBadge(prodId, fallback) {
+    return (LOCALIZED_EXTRAS[currentLang] && LOCALIZED_EXTRAS[currentLang].badges[prodId]) || fallback;
+  }
+
   /* ------------------------------------------------------------------------
      1. Language Rendering & RTL Synchronization
      ------------------------------------------------------------------------ */
@@ -85,6 +164,7 @@
     if (!SUPPORTED_LANGS.includes(lang)) return;
     currentLang = lang;
     const dict = window.BOLKAR_I18N[lang];
+    const extras = LOCALIZED_EXTRAS[lang] || LOCALIZED_EXTRAS.tr;
 
     document.documentElement.lang = lang;
     document.documentElement.dir = dict.dir;
@@ -105,13 +185,26 @@
     });
 
     document.querySelectorAll('[data-i18n]').forEach((el) => {
+      if (el.dataset.i18n === 'hero.origin') {
+        el.textContent = extras.heroOrigin;
+        return;
+      }
       const val = getNested(dict, el.dataset.i18n);
       if (typeof val === 'string') el.textContent = val;
     });
 
     document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+      if (el.dataset.i18nAria === 'products.tablistLabel') {
+        el.setAttribute('aria-label', extras.tablistLabel);
+        return;
+      }
       const val = getNested(dict, el.dataset.i18nAria);
       if (typeof val === 'string') el.setAttribute('aria-label', val);
+    });
+
+    document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+      const key = el.dataset.i18nAlt.replace(/^imageAlts\./, '');
+      if (extras.imageAlts[key]) el.setAttribute('alt', extras.imageAlts[key]);
     });
 
     const ph = PLACEHOLDERS[lang] || PLACEHOLDERS.tr;
@@ -171,11 +264,13 @@
     grid.innerHTML = window.BOLKAR_PRODUCTS.map((prod) => {
       const copy = dict.products.items[prod.id];
       const skinVal = dict.products.skinValues[prod.skinOptionsKey];
+      const badge = getProductBadge(prod.id, prod.cutBadge);
       const isHidden = activeCategory !== 'all' && prod.category !== activeCategory;
+      const isNumericBadge = /\d/.test(badge) && !/[\u0600-\u06FF]/.test(badge);
       return `
         <article class="product-card" data-category="${prod.category}" ${isHidden ? 'hidden' : ''}>
           <div class="product-stage">
-            <span class="product-cut-badge ltr-isolate tabular" dir="ltr" translate="no">${escapeHtml(prod.cutBadge)}</span>
+            <span class="product-cut-badge tabular ${isNumericBadge ? 'ltr-isolate' : ''}" ${isNumericBadge ? 'dir="ltr"' : ''}>${escapeHtml(badge)}</span>
             <img src="${prod.image}" alt="${escapeHtml(copy.name)}" width="400" height="340" loading="lazy">
           </div>
           <div class="product-body">
@@ -364,7 +459,7 @@
     const modal = dict.products.modal;
     const min = dict.products.minUnit;
 
-    document.getElementById('product-modal-title').textContent = `${copy.name} (${prod.cutBadge})`;
+    document.getElementById('product-modal-title').textContent = `${copy.name} (${getProductBadge(prod.id, prod.cutBadge)})`;
     document.getElementById('product-modal-body').innerHTML = `
       <div class="product-modal-grid">
         <div class="product-modal-media">
@@ -615,6 +710,22 @@
       const toggleFab = () => fab.classList.toggle('is-visible', window.scrollY > 280);
       window.addEventListener('scroll', toggleFab, { passive: true });
       toggleFab();
+
+      const dockTargets = [document.getElementById('contact'), document.querySelector('.site-footer')].filter(Boolean);
+      if (dockTargets.length && 'IntersectionObserver' in window) {
+        const visibleDockTargets = new Set();
+        const dockObserver = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) visibleDockTargets.add(entry.target);
+              else visibleDockTargets.delete(entry.target);
+            });
+            fab.classList.toggle('is-docked-hidden', visibleDockTargets.size > 0);
+          },
+          { threshold: 0.08 }
+        );
+        dockTargets.forEach((el) => dockObserver.observe(el));
+      }
     }
   }
 
